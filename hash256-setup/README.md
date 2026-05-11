@@ -1,93 +1,102 @@
 # HASH256 Miner - Paket Setup Lengkap
 
-Paket ini berisi semua yang lo butuhkan untuk deploy miner
-[mrfunntastiic/hash256-cli](https://github.com/mrfunntastiic/hash256-cli) di
-VPS Ubuntu dengan rapi dan aman.
+Paket ini berisi semua yang lo butuhkan untuk deploy miner HASH256 di berbagai
+infrastruktur: VPS biasa, Vast.ai CPU, atau Vast.ai GPU (recommended).
 
-## Isi Paket
+## 3 Varian Miner
 
-| File | Fungsi | Kapan dipakai |
-|---|---|---|
-| `SPEC.md` | Spek infra, budget, kriteria keputusan, keamanan | **Baca DULU** sebelum beli VPS |
-| `GUIDE.md` | Panduan deploy step-by-step (manual + otomatis) | Saat deploy ke VPS |
-| `install.sh` | Script installer otomatis one-shot | Dijalanin di VPS baru |
-| `ecosystem.config.js` | Config PM2 (auto-restart, logging, memory guard) | Disalin ke folder miner |
+Miner HASH256 punya 2 versi:
+1. [hash256-cli](https://github.com/mrfunntastiic/hash256-cli) — Node.js, CPU only
+2. [hash256-cli-with-gpu](https://github.com/mrfunntastiic/hash256-cli-with-gpu) — **Rust + OpenCL GPU** (100-1000x lebih cepat)
 
-## Quick Start (3 Langkah)
+## Struktur Paket
 
-### 1. Baca SPEC.md
-Pahamin budget, risiko, dan kriteria keputusan. **Jangan skip ini.**
+```
+hash256-setup/
+├── README.md              ← (file ini) — indeks + quick start
+│
+├── SPEC.md                ← Spek VPS tradisional, budget, security
+├── GUIDE.md               ← Deploy manual/otomatis ke VPS
+├── install.sh             ← One-shot installer untuk Ubuntu VPS
+├── ecosystem.config.js    ← PM2 config
+│
+├── vast/                  ← Vast.ai deployment (CPU miner JS)
+│   ├── VAST-SPEC.md
+│   ├── VAST-GUIDE.md
+│   ├── RUNNING.md
+│   ├── QUICK-START.md
+│   ├── onstart.sh
+│   ├── bootstrap.sh
+│   ├── Dockerfile
+│   └── entrypoint.sh
+│
+└── vast-gpu/              ← Vast.ai deployment (GPU miner Rust) ⭐ RECOMMENDED
+    ├── SPEC.md
+    ├── GUIDE.md
+    ├── QUICK-START.md
+    ├── README.md
+    ├── onstart.sh
+    ├── bootstrap.sh
+    ├── Dockerfile
+    └── entrypoint.sh
+```
 
-### 2. Beli VPS
-Rekomendasi: **Hetzner CX22** (~EUR 4.5/bulan) atau VPS setara dengan:
-- Ubuntu 22.04/24.04 LTS
-- Minimum 2 vCPU, 2GB RAM
-- Dedicated CPU (bukan burstable)
+## Panduan Memilih
 
-### 3. Deploy
-SSH ke VPS baru lo, upload `install.sh`, lalu:
+### Scenario 1: Lo Punya VPS Cheap (Hetzner/Contabo)
+→ Pakai **top-level**: `SPEC.md`, `GUIDE.md`, `install.sh`
+→ CPU miner Node.js, single-thread, ~1-5k H/s
+→ Biaya: $5-10/bulan
+→ Cocok untuk eksperimen/belajar
 
+### Scenario 2: Lo Mau Coba Vast.ai GPU (MAXIMUM HASHRATE)
+→ Pakai **`vast-gpu/`** ⭐
+→ GPU miner Rust, 100 MH/s - 1.8 GH/s tergantung GPU
+→ Biaya: $0.10-0.80/jam tergantung GPU
+→ Cocok untuk serius cari reward
+
+### Scenario 3: Lo Keukeuh Vast.ai CPU
+→ Pakai **`vast/`**
+→ CPU miner Node.js
+→ Biaya: $0.04-0.10/jam (tapi hashrate rendah)
+→ **Kurang recommended** — lebih baik VPS biasa atau Vast GPU
+
+## Quick Start per Scenario
+
+### VPS Biasa (Hetzner/Contabo)
 ```bash
+# Beli VPS Ubuntu 22.04/24.04, SSH, lalu:
+wget https://raw.githubusercontent.com/historia05/boled21/hash256-setup/hash256-setup/install.sh
 chmod +x install.sh
 sudo ./install.sh
+# Script interaktif, ikutin aja
 ```
 
-Script bakal tanya `RPC_URL` dan `PRIVATE_KEY`, terus jalanin semua otomatis.
+### Vast.ai GPU (recommended)
+1. Baca `vast-gpu/QUICK-START.md`
+2. Setup template dengan `vast-gpu/onstart.sh` → env vars
+3. Rent RTX 3060 instance $0.10-0.15/jam, Secure Cloud ON
+4. Tunggu 10-15 menit (build Rust)
+5. Monitor via SSH
 
-## Alur Lengkap
+### Vast.ai CPU
+1. Baca `vast/QUICK-START.md`
+2. Setup template dengan `vast/onstart.sh` → env vars
+3. Rent any Secure Cloud instance
+4. Jalan dalam ~2 menit
 
-```
-[Baca SPEC.md]
-      |
-      v
-[Beli VPS + buat wallet baru + isi ETH gas]
-      |
-      v
-[SSH ke VPS]
-      |
-      v
-[Upload install.sh atau ikutin GUIDE.md manual]
-      |
-      v
-[Input RPC_URL + PRIVATE_KEY]
-      |
-      v
-[Miner jalan 24/7 via PM2]
-      |
-      v
-[Monitor: pm2 logs hash-miner]
-      |
-      v
-[Cek saldo di Etherscan secara berkala]
-```
+## Catatan Penting (SEMUA SKENARIO)
 
-## Cara Upload File ke VPS
+1. **JANGAN commit `.env`** ke git manapun
+2. **JANGAN pakai wallet utama** — buat wallet BARU disposable
+3. **JANGAN deposit lebih dari 0.02 ETH** di wallet mining
+4. **JANGAN deploy 24/7 sebelum evaluate profit** 24-48 jam
+5. **Selalu verifikasi alamat kontrak** di Etherscan:
+   `0xAC7b5d06fa1e77D08aea40d46cB7C5923A87A0cc`
+6. **Monitor wallet setiap hari** di Etherscan
 
-### Opsi 1: `scp` dari laptop
-```bash
-scp install.sh root@IP_VPS:/root/
-```
+## Command Umum (VPS Biasa)
 
-### Opsi 2: Paste langsung di VPS pakai nano
-```bash
-nano install.sh
-# Paste isi file, CTRL+X, Y, Enter
-chmod +x install.sh
-```
-
-### Opsi 3: Host di Gist/GitHub, pakai wget
-```bash
-# Upload install.sh lo ke Gist dulu, dapet raw URL-nya
-wget https://gist.githubusercontent.com/.../install.sh
-chmod +x install.sh
-sudo ./install.sh
-```
-
-## Setelah Deploy
-
-Lihat bagian "Command Sehari-hari" di `GUIDE.md`.
-
-Ringkas:
 ```bash
 pm2 status              # cek status
 pm2 logs hash-miner     # lihat log
@@ -95,25 +104,29 @@ pm2 restart hash-miner  # restart
 pm2 monit               # monitor CPU/RAM
 ```
 
+## Command Umum (Vast.ai GPU)
+
+```bash
+systemctl status hash-miner             # cek status
+systemctl restart hash-miner            # restart
+tail -f /var/log/hash-miner.log         # lihat log
+watch -n 1 nvidia-smi                   # monitor GPU
+```
+
 ## Support Matrix
 
 | Item | Versi |
 |---|---|
 | OS | Ubuntu 22.04, Ubuntu 24.04 |
-| Node.js | 22 LTS (via NodeSource) |
-| PM2 | latest |
-| hash256-cli | main branch |
-
-## Catatan Penting
-
-1. **JANGAN commit `.env`** ke git manapun.
-2. **JANGAN pakai wallet utama.** Wallet mining = wallet baru, ETH seperlunya.
-3. **JANGAN deploy 24/7 sebelum test 2-4 jam** dulu untuk ukur profitabilitas.
-4. **Selalu verifikasi alamat kontrak** di Etherscan:
-   `0xAC7b5d06fa1e77D08aea40d46cB7C5923A87A0cc`
+| Node.js (CPU variant) | 22 LTS (NodeSource) |
+| Rust (GPU variant) | stable (rustup) |
+| CUDA (GPU variant) | 11+ |
+| PM2 (VPS) | latest |
+| systemd (Vast GPU) | bundled |
 
 ## Kalau Ada Masalah
 
-1. Cek bagian **Troubleshooting** di `GUIDE.md`
-2. Cek log: `pm2 logs hash-miner --lines 200`
-3. Cek tx wallet di Etherscan: `https://etherscan.io/address/0xALAMAT_LO`
+1. Cek bagian **Troubleshooting** di GUIDE yang relevan
+2. VPS: `pm2 logs hash-miner --lines 200`
+3. Vast.ai GPU: `journalctl -u hash-miner -n 200` atau `tail -f /var/log/hash-miner.log`
+4. Cek wallet di Etherscan: `https://etherscan.io/address/0xALAMAT_LO`
